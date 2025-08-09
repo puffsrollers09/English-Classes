@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ESL Idioms Generator — Teacher & Student</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: Arial, sans-serif; background: #ffe; margin: 0; padding: 0 12px; }
+    .container { margin: 0 auto; max-width: 720px; }
+    h1 { color: #0074D9; }
+    h2 { color: #555; margin-top: 32px; }
+    .btn { background: #0074D9; color: #fff; border: none; border-radius: 4px; padding: 8px 16px; margin: 8px 4px; cursor: pointer; }
+    .btn:hover { background: #0056b3; }
+    .flexrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .idiomRow { margin-bottom: 8px; }
+    .idiomRow input { margin-right: 7px; margin-bottom: 4px; padding: 6px; border: 1px solid #ddd; border-radius: 4px; }
+    .activity-card { margin: 18px 0; padding: 15px; background: #fff; border-radius: 10px; box-shadow: 1px 2px 4px #eee; }
+    .match-row { display: flex; align-items: center; margin-bottom: 10px; }
+    .match-idiom { flex:1; }
+    .match-select { flex:2; padding:6px; border-radius:4px; border:1px solid #ddd; font-size:1em; }
+    .correct { background: #d4edda !important; }
+    .btn-reset { background: #555 !important; }
+    .fill-row { margin-bottom: 14px; }
+    .fill-input { padding:6px; border-radius:4px; border:1px solid #ddd; margin-right:8px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>ESL Idioms Generator</h1>
+  <div id="teacherView">
+    <h2>Teacher: Enter idioms</h2>
+    <form id="idiomForm">
+      <div id="inputs"></div>
+      <button type="button" class="btn" onclick="addIdiomInput()">Add Idiom</button>
+      <button type="submit" class="btn">Preview Activities</button>
+    </form>
+    <button id="makeStudentBtn" class="btn" style="display:none;" onclick="makeStudentPage()">Create Student Page</button>
+  </div>
+  <div id="activityPreview"></div>
+  <div id="studentView" style="display:none;"></div>
+</div>
+<script>
+let idioms = [];
+
+// Input fields
+function addIdiomInput(idiom='', meaning='', example='') {
+  const rows = document.querySelectorAll('.idiomRow').length;
+  if (rows >= 5) return;
+  const row = document.createElement('div');
+  row.className = 'idiomRow flexrow';
+  row.innerHTML = `
+    <input type="text" placeholder="Idiom" required value="${idiom}" style="flex:2;">
+    <input type="text" placeholder="Meaning" required value="${meaning}" style="flex:3;">
+    <input type="text" placeholder="Example" required value="${example}" style="flex:4;">
+    <button type="button" class="btn" style="background:#dc3545;" onclick="this.parentElement.remove()">Remove</button>`;
+  document.getElementById('inputs').appendChild(row);
+}
+window.onload = () => { for (let i = 0; i < 5; i++) addIdiomInput(); };
+
+document.getElementById('idiomForm').onsubmit = e => {
+  e.preventDefault();
+  const entries = [];
+  document.querySelectorAll('.idiomRow').forEach(row => {
+    const [i,m,x] = row.querySelectorAll('input');
+    if (i && m && x && i.value && m.value && x.value) {
+      entries.push({ idiom: i.value.trim(), meaning: m.value.trim(), example: x.value.trim() });
+    }
+  });
+  if (!entries.length) return alert('Enter at least one idiom, meaning, and example.');
+  idioms = entries;
+  showPreview();
+  document.getElementById('makeStudentBtn').style.display='inline-block';
+};
+
+function showPreview() {
+  document.getElementById('activityPreview').innerHTML =
+    '<h2>Preview Activities</h2>' +
+    matchingDropdownHTML(idioms) +
+    fillBlankHTML(idioms);
+}
+
+function makeStudentPage() {
+  document.getElementById('teacherView').style.display='none';
+  document.getElementById('activityPreview').style.display='none';
+  document.getElementById('studentView').style.display='block';
+  document.getElementById('studentView').innerHTML =
+    '<h2>Student Activities</h2>' +
+    matchingDropdownHTML(idioms,true) +
+    fillBlankHTML(idioms,true) +
+    '<button class="btn btn-reset" onclick="window.location.reload()">Back</button>';
+}
+
+// Dropdown Matching Exercise
+function matchingDropdownHTML(data, student=false) {
+  if (!data.length) return '';
+  const idiomsList = data.map(d => d.idiom),
+        meaningsList = shuffle(data.map(d => d.meaning));
+  let html = `<div class="activity-card"><h3>Match Idioms to Meanings</h3>
+    <p><strong>Instructions:</strong> Choose the correct meaning for each idiom from the dropdown list.</p>
+    <form id="matchForm">`;
+  idiomsList.forEach((idiom, idx) => {
+    html += `<div class="match-row">
+      <div class="match-idiom"><strong>${idiom}</strong></div>
+      <select class="match-select" id="match${idx}">
+        <option value="">Select meaning</option>
+        ${meaningsList.map(m => `<option value="${m}">${m}</option>`).join('')}
+      </select>
+    </div>`;
+  });
+  html += `<button type="button" class="btn" onclick="checkMatchDropdown()">Check Answers</button>
+    <button type="button" class="btn btn-reset" onclick="resetMatchDropdown()">Reset</button>
+    <div id="matchResult"></div></form></div>`;
+  return html;
+}
+
+function checkMatchDropdown() {
+  let score = 0;
+  idioms.forEach((d, i) => {
+    const select = document.getElementById('match'+i);
+    if (select && select.value === d.meaning) {
+      select.classList.add('correct');
+      score++;
+    } else {
+      select.classList.remove('correct');
+    }
+  });
+  document.getElementById('matchResult').innerHTML =
+    `<p><strong>${score} / ${idioms.length} correct.</strong></p>`;
+}
+function resetMatchDropdown() {
+  idioms.forEach((d, i) => {
+    const select = document.getElementById('match'+i);
+    if (select) {
+      select.value = '';
+      select.classList.remove('correct');
+    }
+  });
+  document.getElementById('matchResult').innerHTML = '';
+}
+
+// Fill-in-the-blank Exercise
+function fillBlankHTML(data, student=false) {
+  if (!data.length) return '';
+  let html = `<div class="activity-card"><h3>Fill-in-the-Blank</h3>
+    <p><strong>Instructions:</strong> Type the correct idiom for each sentence.</p>`;
+  data.forEach((d,i) => {
+    const pattern = new RegExp(d.idiom.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&'), 'gi'),
+          sentence = d.example.replace(pattern,'______');
+    html += `<div class="fill-row">
+      <span>${sentence}</span><br>
+      ${student
+        ? `<input class="fill-input" id="fill${i}" maxlength="50" placeholder="Type idiom...">
+           <button type="button" class="btn" onclick="checkFillBlank(${i},'${sanitize(d.idiom)}')">Check</button>
+           <span id="fillRes${i}"></span>`
+        : `<span style="background:#e6f3ff;padding:4px 8px;border-radius:3px;"><strong>Answer:</strong> ${d.idiom}</span>`
+      }
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+function checkFillBlank(i,a) {
+  const inp=document.getElementById('fill'+i), res=document.getElementById('fillRes'+i);
+  if (!inp.value) { res.innerHTML='<span style="color:#666;">Enter answer</span>'; return; }
+  if (inp.value.trim().toLowerCase() === a.toLowerCase()) {
+    res.innerHTML = '<span style="color:#28a745;">✓ Correct!</span>'; inp.style.background='#d5ffd2';
+  } else {
+    res.innerHTML = '<span style="color:#dc3545;">✗ Try again!</span>'; inp.style.background='#ffe5e5';
+  }
+}
+function sanitize(str){return str.replace(/"/g,'&quot;');}
+function shuffle(x){for(let i=x.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1)),t=x[i];x[i]=x[j];x[j]=t;}return x;}
+</script>
+</body>
+</html>
